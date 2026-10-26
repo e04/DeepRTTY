@@ -46,5 +46,6 @@ python run_benchmark.py
 
 ## License
 
-AGPL-3.0-only. See [LICENSE](LICENSE). The benchmark upstream sources
-retain their licensing notices; see [THIRD_PARTY_NOTICES.md](benchmarks/THIRD_PARTY_NOTICES.md).
+MIT. See [LICENSE](LICENSE). The benchmark upstream sources and adapters in
+`benchmarks/src` retain their own licenses (GPL/LGPL, per their SPDX headers);
+see [THIRD_PARTY_NOTICES.md](benchmarks/THIRD_PARTY_NOTICES.md).
