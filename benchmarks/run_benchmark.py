@@ -27,7 +27,7 @@ from rtty_stream import StreamConfig, decode_long, load_metadata
 
 SAMPLE_RATE = 3200
 WINDOW_SECONDS = 30.0
-MODEL_HOP_SECONDS = 8.0
+MODEL_HOP_SECONDS = 4.0
 CENTER_HZ = 800.0
 SHIFT_HZ = 170.0
 BAUD = 45.45

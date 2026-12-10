@@ -29,11 +29,11 @@ The test uses centered 45.45-baud/170 Hz RTTY macros in white noise, with SNR re
 
 | Raw ITA2 CER | DeepRTTY | fldigi C++ | minimodem C | MMTTY C++ |
 | --- | ---: | ---: | ---: | ---: |
-| 10% | -11.13 dB | -7.41 dB | -6.47 dB | -6.49 dB |
-| 5% | -10.22 dB | -6.55 dB | -5.53 dB | -5.53 dB |
+| 10% | -14.26 dB | -7.41 dB | -6.47 dB | -6.49 dB |
+| 5% | -12.94 dB | -6.55 dB | -5.53 dB | -5.53 dB |
 
-At 10% CER, DeepRTTY gained approximately 3.7 dB over fldigi, 4.7 dB over
-minimodem, and 4.6 dB over MMTTY under these conditions.
+At 10% CER, DeepRTTY gained approximately 6.9 dB over fldigi, 7.8 dB over
+minimodem, and 7.8 dB over MMTTY under these conditions.
 
 ```bash
 cd benchmarks

@@ -173,7 +173,7 @@ class StreamingDecoderTest(unittest.TestCase):
 
     def test_rejects_overlap_too_small(self) -> None:
         with self.assertRaises(ValueError):
-            self.decoder(hop_seconds=10.8)
+            self.decoder(hop_seconds=4.8)
 
 
 if __name__ == "__main__":

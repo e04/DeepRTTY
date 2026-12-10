@@ -1,6 +1,6 @@
 // Continuous DeepRTTY reception with overlapping windows.
 //
-// Each 12-second window is decoded to CTC tokens stamped with an absolute sample
+// Each 6-second window is decoded to CTC tokens stamped with an absolute sample
 // time and a confidence. Consecutive windows are merged by aligning the tokens in
 // their reliable overlap, so each transmitted character is emitted exactly once.
 // The merged ITA2 code stream then passes through one stateful decoder, which
@@ -109,7 +109,7 @@ export function decodeIta2(codes, usos=true) {
 }
 
 const CHARACTER_BITS = 1 + 5 + 1.5;
-export const DEFAULT_CONFIG = {hopSeconds:8, edgeGuardSeconds:0.5, matchToleranceSeconds:null, batchWindows:1};
+export const DEFAULT_CONFIG = {hopSeconds:4, edgeGuardSeconds:0.5, matchToleranceSeconds:null, batchWindows:1};
 
 // Greedy CTC over one [frames x classes] slice. Returns {frame, code, score} per emitted
 // token: run-center frame (possibly .5), code, and peak posterior. Codes equal greedyCodes().

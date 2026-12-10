@@ -1,6 +1,6 @@
 """Continuous DeepRTTY reception with overlapping windows.
 
-Each 12-second window is decoded to CTC tokens stamped with an absolute sample
+Each 6-second window is decoded to CTC tokens stamped with an absolute sample
 time and a confidence. Consecutive windows are merged by aligning the tokens in
 their reliable overlap, so each transmitted character is emitted exactly once.
 The merged ITA2 code stream then passes through one stateful decoder, which
@@ -143,7 +143,7 @@ class Token(NamedTuple):
 
 @dataclass(frozen=True)
 class StreamConfig:
-    hop_seconds: float = 8.0
+    hop_seconds: float = 4.0
     edge_guard_seconds: float = 0.5
     match_tolerance_seconds: float | None = None  # default: 0.45 character
     batch_windows: int = 1  # >1 batches inference calls; no CPU speedup measured, adds latency
