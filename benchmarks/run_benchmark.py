@@ -5,6 +5,7 @@ import csv
 import json
 import math
 import random
+import string
 import sys
 import time
 from dataclasses import dataclass
@@ -42,13 +43,22 @@ FIGURES = {"3":1,"-":3,"\a":5,"8":6,"7":7,"$":9,"4":10,"'":11,",":12,"!":13,":":
 COMMON = {"\n":2," ":4,"\r":8}
 LABEL_CHARS = ("_", "E", ">", "A", " ", "S", "I", "U", "<", "D", "R", "J", "N", "F", "C", "K", "T", "Z", "L", "W", "H", "Y", "P", "Q", "O", "B", "G", "]", "M", "X", "V", "[")
 MACROS = (
-    "RYRYRYRYRY RYRYRYRYRY\r\n",
-    "CQ CQ CQ DE W1AW W1AW K\r\n",
-    "CQ TEST DE JA1ABC JA1ABC K\r\n",
-    "W1AW DE JA1ABC 599 001 001 K\r\n",
-    "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 1234567890\r\n",
-    "TNX FER CALL UR RST 599 599 NAME IS RADIO QTH TOKYO\r\n",
+    "CQ CQ CQ DE {call1} {call1} K\r\n",
+    "CQ TEST DE {call1} {call1} K\r\n",
+    "{call2} DE {call1} 599 {serial:03d} {serial:03d} K\r\n",
+    "TNX FER CALL {call2} DE {call1} UR RST 599 599 NAME IS {name} QTH {qth}\r\n",
 )
+CALLSIGN_PREFIXES = (
+    "K", "N", "W", "AA", "AB", "AC", "AD", "AE", "AF", "AG", "AI", "AJ", "AK", "AL",
+    "JA", "JE", "JF", "JG", "JH", "JI", "JJ", "JK", "JL", "JM", "JN", "JO", "JP", "JQ", "JR", "JS",
+    "VE", "VA", "G", "M", "GM", "GW", "F", "DL", "DJ", "DK", "DF", "I", "IK", "IZ",
+    "EA", "OH", "SM", "LA", "OZ", "PA", "ON", "HB", "OE", "SP", "OK", "OM", "HA", "YO", "LZ", "YU", "S5", "9A",
+    "VK", "ZL", "PY", "LU", "HL", "DS", "BV", "BY", "UA", "RA", "UR", "SV", "EI",
+)
+NAMES = ("KEN", "TOM", "BOB", "MAX", "DAN", "SAM", "JIM", "RAY", "JOE", "LEO", "KAI", "REN", "YUKI", "HANA", "ALEX", "MARK")
+QTHS = ("TOKYO", "OSAKA", "LONDON", "BERLIN", "PARIS", "BOSTON", "SEATTLE", "SYDNEY", "TORONTO", "HELSINKI", "ROME", "MADRID")
+RANDOM_ALPHABET = string.ascii_uppercase
+RANDOM_SEED_OFFSET = 1_000_000
 COLORS = {"model":"#2a78d6","reference":"#eb6834","fldigi":"#1baa7d","minimodem":"#8b5cc7","mmtty":"#d49a16"}
 
 
@@ -86,10 +96,34 @@ def band_power(audio: np.ndarray) -> float:
     return float(2.0 * np.sum(np.abs(spectrum[selected]) ** 2) / audio.size**2)
 
 
-def benchmark_sample(seed: int, snr_db: float) -> Sample:
+def random_callsign(rng: random.Random) -> str:
+    prefix = rng.choice(CALLSIGN_PREFIXES)
+    digit = rng.choice("0123456789")
+    suffix_len = rng.choices((1, 2, 3), weights=(1, 4, 6))[0]
+    suffix = "".join(rng.choice(RANDOM_ALPHABET) for _ in range(suffix_len))
+    return f"{prefix}{digit}{suffix}"
+
+
+def random_macro(rng: random.Random) -> str:
+    template = rng.choice(MACROS)
+    return template.format(
+        call1=random_callsign(rng),
+        call2=random_callsign(rng),
+        serial=rng.randint(1, 999),
+        name=rng.choice(NAMES),
+        qth=rng.choice(QTHS),
+    )
+
+
+def benchmark_sample(seed: int, snr_db: float, mode: str = "macros") -> Sample:
     rng = random.Random(seed)
     noise_rng = np.random.default_rng(seed ^ 0xA5A5_5A5A)
-    text = "".join(rng.choice(MACROS) for _ in range(10))
+    if mode == "macros":
+        text = "".join(random_macro(rng) for _ in range(10))
+    elif mode == "random":
+        text = "".join(rng.choice(RANDOM_ALPHABET) for _ in range(250))
+    else:
+        raise ValueError(f"Unknown text mode: {mode}")
     codes = encode_text(text)
     bit_seconds = 1.0 / BAUD
     character_seconds = (1.0 + 5.0 + STOP_BITS) * bit_seconds
@@ -161,25 +195,36 @@ def model_predictions(
     ]
 
 
-def plot_results(rows: list[dict[str, float]], path: Path) -> None:
-    fig, ax = plt.subplots(figsize=(8, 4.5), constrained_layout=True)
-    for label, key in (("DeepRTTY model","model"),("Reference demodulator","reference"),("fldigi native core","fldigi"),("minimodem native core","minimodem"),("MMTTY native core","mmtty")):
-        emphasized = key == "model"
-        ax.plot(
-            [row["snr_db"] for row in rows],
-            [100.0*row[f"{key}_cer"] for row in rows],
-            marker="o",
-            linewidth=4 if emphasized else 2,
-            markersize=7 if emphasized else 5,
-            color=COLORS[key],
-            label=label,
-            alpha=1.0 if emphasized else 0.45,
-            zorder=3 if emphasized else 2,
-        )
-    ax.set(title="RTTY 45.45 baud / 170 Hz, white noise", xlabel="SNR (dB, 2500 Hz reference)", ylabel="Raw ITA2 CER (%)", ylim=(0,100))
-    ax.grid(True, color="#e6e5e1", linewidth=0.8)
-    ax.spines[["top","right"]].set_visible(False)
-    ax.legend(frameon=False, loc="center right")
+def plot_results(suite_rows: dict[str, list[dict[str, float]]], path: Path) -> None:
+    titles = {
+        "macros": "Standard RTTY macros",
+        "random": "Uniform random A-Z (no language context)",
+    }
+    suites = list(suite_rows)
+    fig, axes = plt.subplots(1, len(suites), figsize=(7.0 * len(suites), 4.5), sharey=True, constrained_layout=True)
+    if len(suites) == 1:
+        axes = [axes]
+    for ax, suite in zip(axes, suites):
+        rows = suite_rows[suite]
+        for label, key in (("DeepRTTY model","model"),("Reference demodulator","reference"),("fldigi native core","fldigi"),("minimodem native core","minimodem"),("MMTTY native core","mmtty")):
+            emphasized = key == "model"
+            ax.plot(
+                [row["snr_db"] for row in rows],
+                [100.0*row[f"{key}_cer"] for row in rows],
+                marker="o",
+                linewidth=4 if emphasized else 2,
+                markersize=7 if emphasized else 5,
+                color=COLORS[key],
+                label=label,
+                alpha=1.0 if emphasized else 0.45,
+                zorder=3 if emphasized else 2,
+            )
+        ax.set(title=titles.get(suite, suite), xlabel="SNR (dB, 2500 Hz reference)", ylim=(0, 100))
+        ax.grid(True, color="#e6e5e1", linewidth=0.8)
+        ax.spines[["top","right"]].set_visible(False)
+    axes[0].set_ylabel("Raw ITA2 CER (%)")
+    axes[-1].legend(frameon=False, loc="center right")
+    fig.suptitle("RTTY 45.45 baud / 170 Hz, white noise")
     fig.savefig(path, dpi=150)
     plt.close(fig)
 
@@ -212,28 +257,37 @@ def main() -> None:
 
     names = ("reference", "fldigi", "minimodem", "mmtty", "model")
     elapsed = {name: 0.0 for name in names}
-    rows: list[dict[str, float]] = []
+    suite_rows: dict[str, list[dict[str, float]]] = {}
     total_samples = 0
     snrs = np.arange(args.min_snr_db, args.max_snr_db + 1e-9, args.step_db)
-    for snr_index, snr_db in enumerate(snrs):
-        samples = [benchmark_sample(BENCHMARK_SEED + snr_index*10_000 + index, float(snr_db)) for index in range(args.samples_per_snr)]
-        references = [sample.label for sample in samples]
-        predictions: dict[str, list[str]] = {}
-        for name, decoder in {"reference": reference_demod, **decoders}.items():
+    for suite, seed_offset in (("macros", 0), ("random", RANDOM_SEED_OFFSET)):
+        print(f"=== suite: {suite} ===", flush=True)
+        rows: list[dict[str, float]] = []
+        for snr_index, snr_db in enumerate(snrs):
+            samples = [
+                benchmark_sample(BENCHMARK_SEED + seed_offset + snr_index * 10_000 + index, float(snr_db), mode=suite)
+                for index in range(args.samples_per_snr)
+            ]
+            references = [sample.label for sample in samples]
+            predictions: dict[str, list[str]] = {}
+            for name, decoder in {"reference": reference_demod, **decoders}.items():
+                started = time.perf_counter()
+                predictions[name] = ["".join(LABEL_CHARS[code] for code in decoder.demodulate(sample.audio, sample_rate=SAMPLE_RATE, center_hz=CENTER_HZ, shift_hz=SHIFT_HZ, baud=BAUD).codes) for sample in samples]
+                elapsed[name] += time.perf_counter() - started
             started = time.perf_counter()
-            predictions[name] = ["".join(LABEL_CHARS[code] for code in decoder.demodulate(sample.audio, sample_rate=SAMPLE_RATE, center_hz=CENTER_HZ, shift_hz=SHIFT_HZ, baud=BAUD).codes) for sample in samples]
-            elapsed[name] += time.perf_counter() - started
-        started = time.perf_counter()
-        predictions["model"] = model_predictions(session, args.model, metadata, samples, args.batch_size)
-        elapsed["model"] += time.perf_counter() - started
-        row = {"snr_db":float(snr_db), **{f"{name}_cer":cer(references,predictions[name]) for name in names}}
-        rows.append(row)
-        total_samples += len(samples)
-        print("  ".join(f"{key}={value:.4f}" for key,value in row.items()), flush=True)
+            predictions["model"] = model_predictions(session, args.model, metadata, samples, args.batch_size)
+            elapsed["model"] += time.perf_counter() - started
+            row = {"snr_db":float(snr_db), **{f"{name}_cer":cer(references,predictions[name]) for name in names}}
+            rows.append(row)
+            total_samples += len(samples)
+            print("  ".join(f"{key}={value:.4f}" for key,value in row.items()), flush=True)
+        suite_rows[suite] = rows
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    with (args.output_dir / "cer_by_snr.csv").open("w", newline="", encoding="utf-8") as handle:
-        writer=csv.DictWriter(handle,fieldnames=list(rows[0]),lineterminator="\n"); writer.writeheader(); writer.writerows(rows)
+    for suite, filename in (("macros", "cer_by_snr.csv"), ("random", "cer_by_snr_random.csv")):
+        rows = suite_rows[suite]
+        with (args.output_dir / filename).open("w", newline="", encoding="utf-8") as handle:
+            writer=csv.DictWriter(handle,fieldnames=list(rows[0]),lineterminator="\n"); writer.writeheader(); writer.writerows(rows)
     runtime=[]
     for name in names:
         seconds=elapsed[name]
@@ -242,6 +296,8 @@ def main() -> None:
         writer=csv.DictWriter(handle,fieldnames=list(runtime[0]),lineterminator="\n"); writer.writeheader(); writer.writerows(runtime)
     config = {
         "seed": BENCHMARK_SEED,
+        "random_seed_offset": RANDOM_SEED_OFFSET,
+        "suites": ["macros", "random"],
         "sample_rate": SAMPLE_RATE,
         "window_seconds": WINDOW_SECONDS,
         "model_window_seconds": float(metadata["window_seconds"]),
@@ -255,7 +311,7 @@ def main() -> None:
         "total_samples": total_samples,
         "backend": "native",
         "decoders": {name: decoder.metadata() for name, decoder in decoders.items()},
-        "runtime_scope": "End-to-end decode, including audio resampling, PCM transport and subprocess startup for native receivers; excludes build and warmup.",
+        "runtime_scope": "End-to-end decode across both suites (macros and random A-Z), including audio resampling, PCM transport and subprocess startup for native receivers; excludes build and warmup.",
         "mmtty": {
             "upstream_commit": decoders["mmtty"].metadata()["upstream_commit"],
             "sample_rate": 8000,
@@ -270,7 +326,7 @@ def main() -> None:
         },
     }
     (args.output_dir / "benchmark_config.json").write_text(json.dumps(config,indent=2)+"\n",encoding="utf-8")
-    plot_results(rows,args.output_dir/"cer_by_snr.png")
+    plot_results(suite_rows, args.output_dir / "cer_by_snr.png")
 
 
 if __name__ == "__main__":

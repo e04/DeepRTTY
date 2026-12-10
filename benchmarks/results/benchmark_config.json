@@ -1,5 +1,10 @@
 {
   "seed": 20000000,
+  "random_seed_offset": 1000000,
+  "suites": [
+    "macros",
+    "random"
+  ],
   "sample_rate": 3200,
   "window_seconds": 30.0,
   "model_window_seconds": 6.0,
@@ -24,7 +29,7 @@
     6.0
   ],
   "samples_per_snr": 40,
-  "total_samples": 520,
+  "total_samples": 1040,
   "backend": "native",
   "decoders": {
     "fldigi": {
@@ -85,7 +90,7 @@
       "squelch": false
     }
   },
-  "runtime_scope": "End-to-end decode, including audio resampling, PCM transport and subprocess startup for native receivers; excludes build and warmup.",
+  "runtime_scope": "End-to-end decode across both suites (macros and random A-Z), including audio resampling, PCM transport and subprocess startup for native receivers; excludes build and warmup.",
   "mmtty": {
     "upstream_commit": "5a21f1db8fb5b53486cfa66d6bf0a953a2ae762c",
     "sample_rate": 8000,
