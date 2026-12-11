@@ -32,19 +32,19 @@ The test uses centered 45.45-baud/170 Hz RTTY in white noise, with SNR reference
 
 | Raw ITA2 CER | DeepRTTY | fldigi C++ | minimodem C | MMTTY C++ |
 | --- | ---: | ---: | ---: | ---: |
-| 10% | -13.93 dB | -7.54 dB | -6.41 dB | -6.61 dB |
-| 5% | -12.42 dB | -6.59 dB | -5.29 dB | -5.75 dB |
+| 10% | -14.39 dB | -7.54 dB | -6.41 dB | -6.61 dB |
+| 5% | -12.96 dB | -6.59 dB | -5.29 dB | -5.75 dB |
 
-At 10% CER on standard macros, DeepRTTY gained approximately 6.4 dB over fldigi, 7.5 dB over minimodem, and 7.3 dB over MMTTY.
+At 10% CER on standard macros, DeepRTTY gained approximately 6.8 dB over fldigi, 8.0 dB over minimodem, and 7.8 dB over MMTTY.
 
 #### Uniform random A-Z (no language context)
 
 | Raw ITA2 CER | DeepRTTY | fldigi C++ | minimodem C | MMTTY C++ |
 | --- | ---: | ---: | ---: | ---: |
-| 10% | -10.19 dB | -7.37 dB | -6.38 dB | -6.47 dB |
-| 5% | -9.05 dB | -6.50 dB | -5.47 dB | -5.46 dB |
+| 10% | -10.55 dB | -7.37 dB | -6.38 dB | -6.47 dB |
+| 5% | -9.52 dB | -6.50 dB | -5.46 dB | -5.46 dB |
 
-Even with zero language context, DeepRTTY gained approximately 2.8 dB over fldigi, 3.8 dB over minimodem, and 3.7 dB over MMTTY at 10% CER.
+Even with zero language context, DeepRTTY gained approximately 3.2 dB over fldigi, 4.2 dB over minimodem, and 4.1 dB over MMTTY at 10% CER.
 
 ```bash
 cd benchmarks
